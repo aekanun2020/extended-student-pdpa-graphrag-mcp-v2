@@ -1,5 +1,8 @@
 # PDPA GraphRAG + MCP (ฉบับใช้สอน, v2)
 
+> repo นี้คือฉบับต่อยอดของ [student-pdpa-graphrag-mcp-v2](https://github.com/aekanun2020/student-pdpa-graphrag-mcp-v2) ที่ commit `02bb74f`
+> เนื้อหาเดิมอยู่ครบ และเพิ่ม LAB 6 เรื่อง Skill Routing ในโฟลเดอร์ `labs/lab9/`
+
 [English](README.en.md)
 
 GraphRAG agent สำหรับพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA)
@@ -32,6 +35,10 @@ vector search หามาตราที่เป็นข้อห้ามเ
 **LAB ของวันที่ 3 ในคอร์ส**
 
 - LAB 5 สร้าง agent ที่เชื่อมต่อกับ MCP server: หัวข้อ [LAB 5](#lab-5-สร้าง-agent-ที่เชื่อมต่อกับ-mcp-server) และ [ผลทีละขั้น](docs/lab5-walkthrough.md)
+
+**LAB ของเนื้อหาเสริม (Extended M3)**
+
+- LAB 6 Skill Routing และ Progressive Disclosure: หัวข้อ [LAB 6](#lab-6-skill-routing-และ-progressive-disclosure)
 
 ผู้ใช้ Windows ที่ไม่เคยใช้ Git: ดู [คู่มือ Git Bash บน Windows](docs/git-bash-windows.md) (ยังไม่ได้ทดสอบบน Windows จริง)
 
@@ -71,6 +78,7 @@ labs/
   lab2/explore_graph.py อ่านและวิเคราะห์ไฟล์กราฟ: ชนิดของโหนดและเส้น, instance, เดินจากมาตราถึงโทษ (ไม่ต้องเปิด server)
   lab4/call_tools.py     เรียก MCP tools ด้วย Python สำหรับ Windows (ทำอย่างเดียวกับ examples/mcp_curl.sh)
   lab8/agent_pdpa_mcp.py agent loop ที่ต่อเข้ากับ MCP server นี้
+  lab9/                  agent ที่เลือกและโหลด skill ก่อนทำงาน: skill_loader.py, agent_skills_fixed.py และ skills/ 3 ตัว
 examples/mcp_curl.sh     คุยกับ server ด้วย curl + jq
 docs/                    รูปสถาปัตยกรรมและ pipeline
 Dockerfile, docker-compose.yml, .env.example
@@ -385,6 +393,33 @@ python -m venv .venv && source .venv/Scripts/activate
 ```
 
 ผลของทุกขั้นพร้อมภาพ ดูที่ [docs/lab5-walkthrough.md](docs/lab5-walkthrough.md)
+
+## LAB 6: Skill Routing และ Progressive Disclosure
+
+LAB นี้รัน agent ใน [`labs/lab9/agent_skills_fixed.py`](labs/lab9/agent_skills_fixed.py) ซึ่งทำงาน 3 ขั้น
+
+1. ส่งเฉพาะชื่อและคำอธิบายของ skill ทุกตัวให้โมเดล แล้วให้โมเดลเลือก 1 ตัว
+2. โหลดเนื้อหาเต็มของไฟล์ `SKILL.md` เฉพาะ skill ที่ถูกเลือก ใส่ใน system prompt
+3. ทำงานด้วย agent loop และ MCP tools แบบเดียวกับ LAB 5
+
+skill มี 3 ตัว อยู่ใน [`labs/lab9/skills/`](labs/lab9/skills) คือ `pdpa_legal_qa`, `penalty_analysis` และ `compliance_advisory`
+ตัวอ่านและเลือก skill อยู่ใน [`labs/lab9/skill_loader.py`](labs/lab9/skill_loader.py) ชื่อโฟลเดอร์ `lab9` เป็นชื่อเดิมของโค้ด ไม่ตรงกับเลข LAB
+
+สิ่งที่ต้องมี: เหมือน [LAB 5](#lab-5-สร้าง-agent-ที่เชื่อมต่อกับ-mcp-server) ทุกข้อ คือไฟล์ `.env` ที่มี `OPENROUTER_API_KEY` กับ `MCP_SERVER_URL` MCP server ที่พร้อมใช้
+และ venv ที่ติดตั้ง `requirements-agent.txt` แล้ว
+
+**รัน agent** จากโฟลเดอร์ของ repo:
+
+```bash
+python labs/lab9/agent_skills_fixed.py "เก็บข้อมูลสุขภาพพนักงานได้ไหม ถ้าฝ่าฝืนมีโทษอะไร"
+```
+
+ผลที่ควรเห็น: บรรทัด `[skills] พบ 3 skills` บรรทัด `[MCP] ค้นพบ 5 tools` บรรทัด `[route] เลือก skill: <ชื่อ skill>`
+ตามด้วยบรรทัด `[step n] เรียก k tool` ของแต่ละรอบ และคำตอบใต้บรรทัด `[answer]`
+
+**ผลแต่ละรอบต่างกันได้:** skill ที่ถูกเลือก จำนวนรอบ และข้อความของคำตอบ ขึ้นกับโมเดล
+คำถามข้างบนถาม 2 เรื่องในประโยคเดียว การทดสอบรอบเลือก skill 2 ครั้งด้วยคำถามนี้ได้ `pdpa_legal_qa` 1 ครั้ง และ `penalty_analysis` 1 ครั้ง
+ถ้าบรรทัด `[route]` ขึ้น `NONE` แปลว่ารอบเลือก skill ไม่ได้ชื่อ skill ที่มีอยู่จริง และ agent ทำงานต่อโดยไม่โหลด skill
 
 ## ข้อจำกัดที่ทราบ
 

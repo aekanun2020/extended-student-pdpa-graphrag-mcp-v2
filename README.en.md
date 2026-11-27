@@ -1,5 +1,8 @@
 # PDPA GraphRAG + MCP (teaching version, v2)
 
+> This repo extends [student-pdpa-graphrag-mcp-v2](https://github.com/aekanun2020/student-pdpa-graphrag-mcp-v2) at commit `02bb74f`.
+> Everything from that repo is here, plus LAB 6 on skill routing in the folder `labs/lab9/`.
+
 [ภาษาไทย](README.md)
 
 A GraphRAG agent over Thailand's Personal Data Protection Act (PDPA, B.E. 2562 / 2019).
@@ -35,6 +38,10 @@ and the embedding model is multilingual.
 **Day-3 labs in the course**
 
 - LAB 5, build an agent connected to the MCP server: section [LAB 5](#lab-5-building-an-agent-connected-to-the-mcp-server) and the [step-by-step output](docs/lab5-walkthrough.md) (in Thai)
+
+**Labs of the extra material (Extended M3)**
+
+- LAB 6, skill routing and progressive disclosure: section [LAB 6](#lab-6-skill-routing-and-progressive-disclosure)
 
 Windows users new to Git: see the [Git Bash on Windows guide](docs/git-bash-windows.md) (in Thai; not yet tested on Windows)
 
@@ -74,6 +81,7 @@ labs/
   lab2/explore_graph.py reads and analyses the graph file: node and edge types, instances, a walk from a section to its penalty (no server needed)
   lab4/call_tools.py     calls the MCP tools with Python, for Windows (does the same as examples/mcp_curl.sh)
   lab8/agent_pdpa_mcp.py an agent loop wired to this MCP server
+  lab9/                  an agent that picks and loads a skill before working: skill_loader.py, agent_skills_fixed.py and 3 skills/
 examples/mcp_curl.sh     talk to the server with plain curl + jq
 docs/                    architecture and pipeline figures
 Dockerfile, docker-compose.yml, .env.example
@@ -408,6 +416,33 @@ python -m venv .venv && source .venv/Scripts/activate
 ```
 
 Output of every step, with images (in Thai): [docs/lab5-walkthrough.md](docs/lab5-walkthrough.md)
+
+## LAB 6: Skill routing and progressive disclosure
+
+This lab runs the agent in [`labs/lab9/agent_skills_fixed.py`](labs/lab9/agent_skills_fixed.py), which works in 3 steps:
+
+1. it sends only the name and description of every skill to the model and lets the model pick one;
+2. it loads the full `SKILL.md` of the chosen skill only, and puts it into the system prompt;
+3. it then works with the same agent loop and MCP tools as LAB 5.
+
+There are 3 skills in [`labs/lab9/skills/`](labs/lab9/skills): `pdpa_legal_qa`, `penalty_analysis` and `compliance_advisory` (the skill files are in Thai).
+The code that reads and routes skills is [`labs/lab9/skill_loader.py`](labs/lab9/skill_loader.py). The folder name `lab9` is the code's original name and does not match the lab number.
+
+You need: the same as [LAB 5](#lab-5-building-an-agent-connected-to-the-mcp-server): a `.env` file with `OPENROUTER_API_KEY` and `MCP_SERVER_URL`, a running MCP server,
+and a venv with `requirements-agent.txt` installed.
+
+**Run the agent** from the repo folder:
+
+```bash
+python labs/lab9/agent_skills_fixed.py "เก็บข้อมูลสุขภาพพนักงานได้ไหม ถ้าฝ่าฝืนมีโทษอะไร"
+```
+
+Expected output: the lines `[skills] พบ 3 skills`, `[MCP] ค้นพบ 5 tools` and `[route] เลือก skill: <skill name>`,
+then a `[step n] เรียก k tool` line for each round, and the answer under `[answer]`.
+
+**Runs differ:** the chosen skill, the number of rounds and the wording of the answer depend on the model.
+The question above asks two things at once; two tests of the routing round with it chose `pdpa_legal_qa` once and `penalty_analysis` once.
+If the `[route]` line shows `NONE`, the routing round did not return an existing skill name and the agent continues without loading a skill.
 
 ## Known limitations
 
